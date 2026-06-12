@@ -7,8 +7,9 @@ const { getPatientById }                       = require('../models/paziente.mod
 const { savePianoJSON, getPianoJSONByPaziente } = require('../models/piano.model');
 const { getMedicoByUtenteId }                  = require('../models/medico.model');
 
-const PYTHON     = 'C:\\Users\\user\\Desktop\\studio_medico\\backend_AI\\venv\\Scripts\\python.exe';
-const RAG_SCRIPT = 'C:\\Users\\user\\Desktop\\studio_medico\\backend_AI\\rag_system.py';
+const path       = require('path');
+const PYTHON     = process.env.PYTHON_PATH || 'python';
+const RAG_SCRIPT = process.env.RAG_SCRIPT_PATH || path.resolve(__dirname, '../../../backend_AI/rag_system.py');
 
 function callPython(comando, payload) {
     return new Promise((resolve, reject) => {
@@ -37,16 +38,21 @@ function callPython(comando, payload) {
 
 // GET /rag/tabella/:paziente_id — SSE
 router.get('/tabella/:paziente_id', async (req, res) => {
-    const token = req.query.token;
-    if (!token) {
-        return res.status(401).json({ error: 'Token mancante.' });
-    }
-
-    let decoded;
-    try {
-        decoded = jwt.verify(token, process.env.JWT_SECRET);
-    } catch (err) {
-        return res.status(403).json({ error: 'Token non valido.' });
+    // req.utente is already set by authMiddleware (Bearer token in header).
+    // EventSource cannot send custom headers, so we also accept a token query param
+    // as a fallback — but only verify it if authMiddleware didn't already authenticate.
+    let decoded = req.utente;
+    if (!decoded) {
+        const token = req.query.token;
+        if (!token) {
+            return res.status(401).json({ error: 'Token mancante.' });
+        }
+        try {
+            const secret = process.env.JWT_SECRET || 'chiave_segreta_molto_lunga_e_sicura';
+            decoded = jwt.verify(token, secret);
+        } catch (err) {
+            return res.status(403).json({ error: 'Token non valido.' });
+        }
     }
 
     res.setHeader('Content-Type', 'text/event-stream');

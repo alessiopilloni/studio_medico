@@ -15,8 +15,8 @@ export const routes: Routes = [
     /* Carica le rotte dell'area medico. */
     path: 'medico',
     loadChildren: () => import('./features/medico/medico.routes').then(m => m.medicoRoutes),
-    // canActivate: [authGuard, roleGuard], // Proteggi l'intero blocco
-    data: { expectedRole: 'medico' }     // Dichiara che tutto ciò che sta dentro 'medico' richiede questo ruolo
+    canActivate: [authGuard, roleGuard],
+    data: { expectedRole: 'medico' }
   },
   {
   

@@ -3,13 +3,14 @@ const express = require('express');
 const cors    = require('cors');
 const app     = express();
 
-const pazientiRoutes = require('./routes/pazienti.routes');
-const visiteRoutes   = require('./routes/visite.routes');
-const pianiRoutes    = require('./routes/piani.routes');
-const authRoutes     = require('./routes/auth.routes');
-const utentiRoutes   = require('./routes/utenti.routes');
-const medicoRoutes   = require('./routes/medico.routes');
-const ragRoutes      = require('./routes/rag.routes');
+const pazientiRoutes  = require('./routes/pazienti.routes');
+const visiteRoutes    = require('./routes/visite.routes');
+const pianiRoutes     = require('./routes/piani.routes');
+const authRoutes      = require('./routes/auth.routes');
+const utentiRoutes    = require('./routes/utenti.routes');
+const medicoRoutes    = require('./routes/medico.routes');
+const ragRoutes       = require('./routes/rag.routes');
+const authMiddleware  = require('./middleware/auth.middleware');
 
 app.use(cors());
 app.use(express.json());
@@ -19,13 +20,14 @@ app.use((req, res, next) => {
     next();
 });
 
-app.use('/pazienti', pazientiRoutes);
-app.use('/visite',   visiteRoutes);
-app.use('/piani',    pianiRoutes);
 app.use('/auth',     authRoutes);
-app.use('/utenti',   utentiRoutes);
-app.use('/medici',   medicoRoutes);
-app.use('/rag',      ragRoutes);
+
+app.use('/pazienti', authMiddleware, pazientiRoutes);
+app.use('/visite',   authMiddleware, visiteRoutes);
+app.use('/piani',    authMiddleware, pianiRoutes);
+app.use('/utenti',   authMiddleware, utentiRoutes);
+app.use('/medici',   authMiddleware, medicoRoutes);
+app.use('/rag',      authMiddleware, ragRoutes);
 
 app.get('/', (req, res) => {
     res.json({ message: 'Backend nutrizione attivo' });

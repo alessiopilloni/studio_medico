@@ -29,6 +29,7 @@ backend_AI/venv/
 backend_AI/__pycache__/
 backend_AI/*.pyc
 backend_AI/*.pyo
+backend_AI/env
 __pycache__/
 *.pyc
 *.pyo

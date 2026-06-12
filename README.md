@@ -8,7 +8,8 @@ Sistema web full-stack per la gestione di uno studio medico, con focus sulla cre
 
 | Layer | Tecnologia |
 |-------|-----------|
-| Backend | Node.js + Express 5, MySQL2 |
+| Backend API | Node.js + Express 5, MySQL2 |
+| Backend AI | Python 3, Ollama (llama3.2), ChromaDB, python-dotenv |
 | Autenticazione | JWT (jsonwebtoken), bcrypt |
 | Frontend | Angular 22 (standalone components), TypeScript 6 |
 | Database | MySQL |
@@ -56,7 +57,6 @@ Contengono solo testo "X works!" senza implementazione reale:
 
 #### Mancanze infrastrutturali
 
-- Nessun file `.env.example` — le variabili d'ambiente richieste non sono documentate nel repo
 - Nessun file SQL per l'inizializzazione del database — impossibile ricreare lo schema
 - La dashboard medico usa dati hardcodati invece di chiamare le API reali
 - Presenza di token di test hardcodato nel codice: `authService.login('token-di-test-123', 'medico')`
@@ -114,16 +114,42 @@ Il sistema usa solo `console.log`/`console.error`, che sono effimeri e non strut
 
 ## Variabili d'ambiente richieste
 
-Creare un file `.env` nella cartella `backend_express/` con le seguenti variabili:
+### Backend Express
+
+Copiare `backend_express/.env.example` in `backend_express/.env` e compilare i valori:
 
 ```
-DB_HOST=localhost
+DB_HOST=127.0.0.1
 DB_PORT=3306
 DB_USER=
 DB_PASSWORD=
-DB_NAME=studio_medico
+DB_DATABASE=studio_medico
 JWT_SECRET=           # stringa casuale di almeno 32 caratteri
 PORT=3000
+```
+
+Per generare un `JWT_SECRET` sicuro:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+### Backend AI (Python / Ollama)
+
+Copiare `backend_AI/.env.example` in `backend_AI/env` e compilare i valori:
+
+```
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=llama3.2
+OLLAMA_EMBED_MODEL=nomic-embed-text
+CHROMA_PATH=./rag_db
+```
+
+**Prerequisiti Ollama:**
+
+```bash
+ollama pull llama3.2
+ollama pull nomic-embed-text
 ```
 
 ---
@@ -131,10 +157,19 @@ PORT=3000
 ## Avvio del progetto (sviluppo)
 
 ```bash
-# Backend
+# Backend Express
 cd backend_express
 npm install
+cp .env.example .env   # compilare i valori nel file .env
 node server.js
+
+# Backend AI (in un terminale separato)
+cd backend_AI
+python -m venv venv
+source venv/bin/activate   # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example env        # compilare se necessario
+python rag_system.py seed '{}'   # indicizzazione iniziale delle linee guida
 
 # Frontend (in un terminale separato)
 cd frontend
@@ -142,22 +177,42 @@ npm install
 ng serve
 ```
 
-> **Prerequisito**: database MySQL attivo con lo schema inizializzato (file SQL non ancora presente nel repo — da creare).
+> **Prerequisiti**: database MySQL attivo con lo schema inizializzato (file SQL non ancora presente nel repo — da creare); Ollama in esecuzione con i modelli `llama3.2` e `nomic-embed-text` scaricati.
+
+---
+
+## Note tecniche — casi particolari
+
+### SSE e autenticazione JWT (`/rag/tabella`)
+
+L'endpoint `GET /rag/tabella/:paziente_id` usa **Server-Sent Events (SSE)** per inviare in streaming la risposta dell'AI. Il browser apre questa connessione tramite l'API nativa `EventSource`, che **non supporta header HTTP personalizzati**: è impossibile allegare `Authorization: Bearer <token>` come si farebbe con `fetch`.
+
+Per questo motivo:
+- La route `/rag/tabella` è montata **prima** dell'`authMiddleware` globale in `app.js`, in modo da non ricevere il 401 prima ancora di entrare nel handler.
+- Il token JWT viene invece passato come **query parameter** (`?token=...`) direttamente nell'URL dell'`EventSource`.
+- La route verifica il token internamente tramite `jwt.verify`.
+
+```
+// frontend — medico.service.ts
+const eventSource = new EventSource(`/rag/tabella/${id}?token=${localStorage.getItem('token')}`);
+```
+
+**Implicazione di sicurezza**: i token nell'URL vengono loggati dai server, dai proxy e dalla cronologia del browser. Questa soluzione è accettabile in sviluppo locale; in produzione preferire cookie `httpOnly` o un meccanismo di token monouso.
 
 ---
 
 ## Priorità di sviluppo
 
-1. Correggere il bug `VisitaModel` / `visitaModel` in `visite.controller.js`
-2. Implementare `auth.middleware.js` con verifica JWT
+1. ~~Correggere il bug `VisitaModel` / `visitaModel` in `visite.controller.js`~~ **FATTO**
+2. ~~Implementare `auth.middleware.js` con verifica JWT~~ **FATTO**
 3. Implementare `role.guard.ts` per separare le route medico/paziente
 4. Restringere CORS, aggiungere `helmet` e rate limiting
 5. Bloccare l'autoassegnazione del ruolo `medico` in fase di registrazione
-6. Creare `.env.example` e file SQL per lo schema del database
+6. ~~Creare `.env.example`~~ **FATTO** — creare file SQL per lo schema del database
 7. Collegare i componenti Angular alle API reali (rimuovere dati hardcodati)
 8. Implementare il componente di login
 9. Completare le viste placeholder (scheda paziente, piano alimentare, dashboard paziente, visualizzatore piano)
-10. Implementare `ai.service.js` per la generazione automatica dei piani alimentari
+10. Implementare `ai.service.js` per collegare Express al sistema RAG Python
 
 ---
 
@@ -166,6 +221,7 @@ ng serve
 ```
 studio_medico/
 ├── backend_express/
+│   ├── .env.example         # variabili d'ambiente — copiare in .env
 │   ├── server.js
 │   └── src/
 │       ├── app.js
@@ -175,6 +231,11 @@ studio_medico/
 │       ├── models/          # paziente, piano, utente, visita
 │       ├── routes/          # una route file per risorsa
 │       └── services/        # ai.service.js (vuoto)
+├── backend_AI/
+│   ├── .env.example         # variabili d'ambiente — copiare in env
+│   ├── rag_system.py        # sistema RAG con Ollama + ChromaDB
+│   ├── requirements.txt     # dipendenze Python
+│   └── rag_db/              # database vettoriale ChromaDB (gitignored)
 ├── frontend/
 │   └── src/app/
 │       ├── core/auth/       # auth.service, interceptor, guards
