@@ -75,7 +75,7 @@ router.get('/tabella/:paziente_id', async (req, res) => {
             return;
         }
 
-        const ragId = `paz_${String(paziente_id).padStart(3, '0')}`;
+        const ragId = String(paziente_id);
         sendEvent('stato', { message: 'Elaborazione in corso...' });
 
         const risultato = await callPython('tabella', {
@@ -126,30 +126,56 @@ router.get('/analisi/:paziente_id', async (req, res) => {
 
         const paziente = await getPatientById(paziente_id);
         if (!paziente) {
-            return res.status(404).json({ error: 'Paziente non trovato.' });
+            return res.status(404).json({ 
+                error: 'Paziente non trovato.',
+                code: 'PATIENT_NOT_FOUND'
+            });
         }
 
         const visite = await getVisiteByPaziente(paziente_id);
         if (visite.length < 2) {
-            return res.status(400).json({ error: 'Servono almeno 2 visite per l\'analisi.' });
+            return res.status(400).json({ 
+                error: `Servono almeno 2 visite per l'analisi. Questo paziente ha solo ${visite.length} visita${visite.length === 1 ? '' : 'e'}.`,
+                code: 'INSUFFICIENT_VISITS',
+                visite_presenti: visite.length
+            });
         }
 
-        const dataNascita = new Date(paziente.data_nascita);
-        const eta = Math.floor((new Date() - dataNascita) / (365.25 * 24 * 60 * 60 * 1000));
+        // Calcolo eta con validazione: se data_nascita è NULL, usa 0
+        let eta = 0;
+        if (paziente.data_nascita) {
+            const dataNascita = new Date(paziente.data_nascita);
+            if (!isNaN(dataNascita.getTime())) {
+                eta = Math.floor((new Date() - dataNascita) / (365.25 * 24 * 60 * 60 * 1000));
+            }
+        }
 
-        const visteFormattate = visite.map(v => ({
-            data_visita: v.data_visita.toISOString().split('T')[0],
-            peso:        v.peso,
-            bmi:         v.bmi,
-            bf:          v.bf,
-        }));
+        // Validazione visite: scarta record con dati incompleti
+        const visteFormattate = visite
+            .filter(v => v.peso != null && v.bmi != null && v.bf != null && v.data_visita)
+            .map(v => ({
+                data_visita: new Date(v.data_visita).toISOString().split('T')[0],
+                peso:        parseFloat(v.peso),
+                bmi:         parseFloat(v.bmi),
+                bf:          parseFloat(v.bf),
+            }));
+
+        // Se dopo il filtro restano meno di 2 visite valide, errore
+        if (visteFormattate.length < 2) {
+            return res.status(400).json({ 
+                error: `Numero insufficiente di visite complete. ${visteFormattate.length} valide su ${visite.length} totali.`,
+                code: 'INCOMPLETE_VISITS',
+                visite_valide: visteFormattate.length,
+                visite_totali: visite.length
+            });
+        }
 
         const risultato = await callPython('analisi', {
             paziente: {
-                nome:      paziente.nome,
-                cognome:   paziente.cognome,
+                nome:      String(paziente.nome || ''),
+                cognome:   String(paziente.cognome || ''),
                 eta:       eta,
-                obiettivo: paziente.obiettivo || 'non specificato',
+                obiettivo: String(paziente.obiettivo || 'non specificato'),
             },
             visite: visteFormattate,
         });
@@ -158,7 +184,33 @@ router.get('/analisi/:paziente_id', async (req, res) => {
 
     } catch (err) {
         console.error('[RAG] Errore analisi:', err.message);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ 
+            error: err.message,
+            code: 'ANALYSIS_ERROR'
+        });
+    }
+});
+
+// POST /rag/seed — Inizializza il database RAG con le linee guida
+router.post('/seed', async (req, res) => {
+    try {
+        console.log('[RAG] Esecuzione seed del database RAG...');
+        
+        const risultato = await callPython('seed', {});
+        
+        console.log(`[RAG] Seed completato: ${risultato.chunks_indicizzati} chunk indicizzati`);
+        res.json({
+            ok: true,
+            message: 'Database RAG inizializzato con successo',
+            chunks_indicizzati: risultato.chunks_indicizzati
+        });
+    } catch (err) {
+        console.error('[RAG] Errore seed:', err.message);
+        res.status(500).json({ 
+            ok: false, 
+            error: 'Errore durante l\'inizializzazione del database RAG',
+            details: err.message 
+        });
     }
 });
 

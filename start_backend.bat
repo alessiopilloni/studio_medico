@@ -1,6 +1,6 @@
 @echo off
 title Studio Medico - Backend (Express)
-cd /d "%~dp0backend_express"
+cd /d "%~dp0backend\backend_express"
 
 if not exist "node_modules" (
     echo [backend] node_modules non trovato. Eseguo npm install...

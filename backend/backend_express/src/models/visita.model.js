@@ -32,22 +32,22 @@ async function getPrimaUltimaVisita(paziente_id) {
 }
 
 // Inserisce una nuova visita per un paziente con i dati clinici forniti. Restituisce il risultato della query (include insertId).
-async function createVisita(paziente_id, medico_id, data_visita, peso, bmi, bf) {
+async function createVisita(paziente_id, medico_id, data_visita, peso, bmi, bf, note_visita) {
     const [result] = await db.query(
-        `INSERT INTO visite (paziente_id, medico_id, data_visita, peso, bmi, bf)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [paziente_id, medico_id, data_visita, peso, bmi, bf]
+        `INSERT INTO visite (paziente_id, medico_id, data_visita, peso, bmi, bf, note_visita)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [paziente_id, medico_id, data_visita, peso, bmi, bf, note_visita]
     );
     return result;
 }
 
 // Aggiorna i dati clinici di una visita esistente tramite ID. Restituisce il risultato della query (include affectedRows).
-async function updateVisita(id, data_visita, peso, bmi, bf) {
+async function updateVisita(id, data_visita, peso, bmi, bf, note_visita) {
     const [result] = await db.query(
         `UPDATE visite
-         SET data_visita = ?, peso = ?, bmi = ?, bf = ?
+         SET data_visita = ?, peso = ?, bmi = ?, bf = ?, note_visita = ?
          WHERE id = ?`,
-        [data_visita, peso, bmi, bf, id]
+        [data_visita, peso, bmi, bf, note_visita, id]
     );
     return result;
 }
@@ -60,26 +60,7 @@ async function deleteVisita(id) {
     );
     return result;
 }
-// Inserisce una nuova visita includendo note_visita
-async function createVisita(paziente_id, medico_id, data_visita, peso, bmi, bf, note_visita) {
-    const [result] = await db.query(
-        `INSERT INTO visite (paziente_id, medico_id, data_visita, peso, bmi, bf, note_visita)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [paziente_id, medico_id, data_visita, peso, bmi, bf, note_visita] // <-- Aggiunto qui
-    );
-    return result;
-}
 
-// Aggiorna i dati clinici includendo note_visita
-async function updateVisita(id, data_visita, peso, bmi, bf, note_visita) {
-    const [result] = await db.query(
-        `UPDATE visite
-         SET data_visita = ?, peso = ?, bmi = ?, bf = ?, note_visita = ?
-         WHERE id = ?`,
-        [data_visita, peso, bmi, bf, note_visita, id] // <-- Aggiunto qui
-    );
-    return result;
-}
 module.exports = {
     getAllVisits,
     getVisiteByPaziente,

@@ -440,15 +440,29 @@ class SistemaRAG:
         return filtrati
 
     def retrieval(self, query: str, solo_paziente_id: str = None) -> list[dict]:
-        """Retrieval combinato su entrambe le collezioni."""
-        risultati = self._retrieval_da(self.col_conoscenza, query)
-        if solo_paziente_id:
-            tutti_paz = self._retrieval_da(self.col_pazienti, query)
-            risultati += [r for r in tutti_paz if r["doc_id"] == solo_paziente_id]
-        else:
-            risultati += self._retrieval_da(self.col_pazienti, query)
-        risultati.sort(key=lambda x: x["similarita"], reverse=True)
-        return risultati[: self.n_risultati * 2]
+            """Retrieval combinato su entrambe le collezioni."""
+            # 1. Recupera le linee guida generali via ricerca semantica
+            risultati = self._retrieval_da(self.col_conoscenza, query)
+            
+            # 2. Recupera il paziente specifico direttamente per ID (Bypassando il bug della similarità)
+            if solo_paziente_id:
+                try:
+                    paz_data = self.col_pazienti.get(where={"doc_id": solo_paziente_id}, include=["documents", "metadatas"])
+                    if paz_data and paz_data["documents"]:
+                        for doc, meta in zip(paz_data["documents"], paz_data["metadatas"]):
+                            risultati.append({
+                                "testo":      doc,
+                                "similarita": 1.0,  # Forza a 1.0 perché è il contesto certo del paziente d'interesse
+                                "categoria":  meta.get("categoria", "paziente"),
+                                "doc_id":     meta.get("doc_id", solo_paziente_id),
+                            })
+                except Exception as e:
+                    print(f"[WARN] Errore recupero diretto paziente: {e}")
+            else:
+                risultati += self._retrieval_da(self.col_pazienti, query)
+                
+            risultati.sort(key=lambda x: x["similarita"], reverse=True)
+            return risultati[: self.n_risultati * 2]
 
     # ------------------------------------------------------------------
     # Generazione — risposta testuale libera
@@ -599,23 +613,56 @@ RISPONDI ESCLUSIVAMENTE IN FORMATO JSON seguendo esattamente questa struttura:
         if len(visite) < 2:
             return {"ok": False, "errore": "Servono almeno 2 visite per l'analisi."}
 
-        visite_str = ""
-        for i, v in enumerate(visite):
-            visite_str += f"\nVisita {i+1} ({v['data_visita']}):\n"
-            visite_str += f"  - Peso: {v['peso']} kg\n"
-            visite_str += f"  - BMI:  {v['bmi']}\n"
-            visite_str += f"  - BF:   {v['bf']}%\n"
+        try:
+            # Validazione e conversione dati paziente
+            nome = str(paziente.get('nome', '')).strip() or 'Paziente'
+            cognome = str(paziente.get('cognome', '')).strip() or 'Sconosciuto'
+            eta = int(paziente.get('eta', 0)) if isinstance(paziente.get('eta'), (int, float)) else 0
+            obiettivo = str(paziente.get('obiettivo', 'non specificato')).strip()
 
-        prima      = visite[0]
-        ultima     = visite[-1]
-        delta_peso = round(ultima['peso'] - prima['peso'], 1)
-        delta_bmi  = round(ultima['bmi']  - prima['bmi'],  2)
-        delta_bf   = round(ultima['bf']   - prima['bf'],   1)
+            # Validazione visite: conversione sicura a float
+            visite_valide = []
+            for v in visite:
+                try:
+                    peso = float(v.get('peso', 0))
+                    bmi = float(v.get('bmi', 0))
+                    bf = float(v.get('bf', 0))
+                    data = str(v.get('data_visita', ''))
+                    
+                    if peso > 0 and bmi > 0 and data:  # Validazione minima
+                        visite_valide.append({
+                            'data_visita': data,
+                            'peso': peso,
+                            'bmi': bmi,
+                            'bf': bf
+                        })
+                except (ValueError, TypeError):
+                    pass  # Scarta visita invalida
+            
+            if len(visite_valide) < 2:
+                return {"ok": False, "errore": "Numero insufficiente di visite valide per l'analisi."}
 
-        prompt = f"""Sei un nutrizionista. Analizza l'andamento completo di questo paziente nel tempo.
+            # Costruisci stringa visite
+            visite_str = ""
+            for i, v in enumerate(visite_valide):
+                visite_str += f"\nVisita {i+1} ({v['data_visita']}):\n"
+                visite_str += f"  - Peso: {v['peso']:.1f} kg\n"
+                visite_str += f"  - BMI:  {v['bmi']:.2f}\n"
+                visite_str += f"  - BF:   {v['bf']:.1f}%\n"
 
-PAZIENTE: {paziente['nome']} {paziente['cognome']}, {paziente['eta']} anni
-OBIETTIVO: {paziente.get('obiettivo', 'non specificato')}
+            # Calcolo delta
+            prima = visite_valide[0]
+            ultima = visite_valide[-1]
+            delta_peso = round(ultima['peso'] - prima['peso'], 1)
+            delta_bmi = round(ultima['bmi'] - prima['bmi'], 2)
+            delta_bf = round(ultima['bf'] - prima['bf'], 1)
+
+            eta_str = f"{eta} anni" if eta > 0 else "età non disponibile"
+
+            prompt = f"""Sei un nutrizionista. Analizza l'andamento completo di questo paziente nel tempo.
+
+PAZIENTE: {nome} {cognome}, {eta_str}
+OBIETTIVO: {obiettivo}
 
 STORICO VISITE:
 {visite_str}
@@ -632,12 +679,11 @@ Fornisci:
 4. Consigli pratici per il proseguimento
 Rispondi in italiano, in modo professionale ma comprensibile."""
 
-        try:
             response = ollama.chat(
-                model    = self.chat_model,
-                messages = [
+                model=self.chat_model,
+                messages=[
                     {
-                        "role":    "system",
+                        "role": "system",
                         "content": "Sei un nutrizionista esperto. Rispondi sempre in italiano."
                     },
                     {"role": "user", "content": prompt},
@@ -645,17 +691,22 @@ Rispondi in italiano, in modo professionale ma comprensibile."""
                 options={"temperature": 0.3, "num_predict": 1000},
             )
             testo = response["message"]["content"]
-        except Exception as e:
-            testo = f"Errore generazione analisi: {str(e)}"
 
-        return {
-            "analisi":       testo,
-            "n_visite":      len(visite),
-            "delta_peso":    delta_peso,
-            "delta_bmi":     delta_bmi,
-            "delta_bf":      delta_bf,
-            "ha_migliorato": delta_peso <= 0 and delta_bf <= 0
-        }
+            return {
+                "analisi": testo,
+                "n_visite": len(visite_valide),
+                "delta_peso": delta_peso,
+                "delta_bmi": delta_bmi,
+                "delta_bf": delta_bf,
+                "ha_migliorato": delta_peso <= 0 and delta_bf <= 0
+            }
+
+        except Exception as e:
+            return {
+                "ok": False,
+                "errore": f"Errore durante l'analisi: {str(e)}"
+            }
+
 
     # ------------------------------------------------------------------
     # Pipeline completa

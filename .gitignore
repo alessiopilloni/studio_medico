@@ -5,6 +5,7 @@ node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+backend/backend_express/node_modules/
 
 # ========================
 # VARIABILI D'AMBIENTE
@@ -13,6 +14,8 @@ yarn-error.log*
 .env.local
 .env.production
 .env.development
+backend/backend_express/.env
+backend/backend_AI/.env
 
 # ========================
 # ANGULAR
@@ -30,6 +33,10 @@ backend_AI/__pycache__/
 backend_AI/*.pyc
 backend_AI/*.pyo
 backend_AI/env
+backend/backend_AI/venv/
+backend/backend_AI/__pycache__/
+backend/backend_AI/*.pyc
+backend/backend_AI/*.pyo
 __pycache__/
 *.pyc
 *.pyo
@@ -38,6 +45,7 @@ __pycache__/
 # CHROMADB
 # ========================
 backend_AI/rag_db/
+backend/backend_AI/rag_db/
 *.sqlite3
 
 # ========================

@@ -46,7 +46,13 @@ router.post('/', async (req, res) => {
         const jwt = require('jsonwebtoken');
         const authHeader = req.headers['authorization'];
         const token = authHeader && authHeader.split(' ')[1];
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        
+        if (!token) {
+            return res.status(401).json({ error: 'Token mancante. Assicurati di essere autenticato.' });
+        }
+
+        const secretKey = process.env.JWT_SECRET || 'chiave_segreta_molto_lunga_e_sicura';
+        const decoded = jwt.verify(token, secretKey);
 
         const { getMedicoByUtenteId } = require('../models/medico.model');
         const medico = await getMedicoByUtenteId(decoded.id);
@@ -59,6 +65,7 @@ router.post('/', async (req, res) => {
         res.status(201).json({ ok: true, id: result.insertId });
 
     } catch (err) {
+        console.error('[VISITE] Errore creazione visita:', err.message);
         res.status(500).json({ error: err.message });
     }
 });

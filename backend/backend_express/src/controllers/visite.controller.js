@@ -39,27 +39,39 @@ async function getAll(req, res) {
 // ------------------------------------------------------------
 // CREATE
 // Crea una nuova visita nel sistema.
-// Campi obbligatori: id, paziente_id, medico_id, data_visita.
-// Il campo peso è opzionale.
+// Campi obbligatori nel body: paziente_id, data_visita, peso, bmi, bf
+// medico_id viene estratto dal token JWT
+// L'id viene auto-generato dal database
 // ------------------------------------------------------------
 async function create(req, res) {
 
     // Estrae i dati dal corpo della richiesta HTTP
-    const { id, paziente_id, medico_id, data_visita, peso } = req.body;
+    const { paziente_id, data_visita, peso, bmi, bf } = req.body;
+
+    // Estrae medico_id dal token JWT (impostato da authMiddleware)
+    const medico_id = req.utente?.id;
 
     // Validazione: controlla che tutti i campi obbligatori siano presenti
-    // Se manca anche uno solo, restituisce errore 400 (Bad Request)
-    if (!id || !paziente_id || !medico_id || !data_visita) {
-        return res.status(400).json({ error: "I campi id, paziente_id, medico_id e data_visita sono obbligatori." });
+    if (!paziente_id || !medico_id || !data_visita || peso === undefined || peso === null) {
+        return res.status(400).json({ 
+            error: "I campi paziente_id, data_visita e peso sono obbligatori.",
+            received: { paziente_id, medico_id: medico_id ? 'presente' : 'mancante', data_visita, peso, bmi, bf }
+        });
     }
 
     try {
 
         // Crea la nuova visita nel database con i dati forniti
-        await visitaModel.createVisita(id, paziente_id, medico_id, data_visita, peso);
+        // bmi e bf sono opzionali (possono essere null)
+        await visitaModel.createVisita(paziente_id, medico_id, data_visita, peso, bmi || null, bf || null);
 
-        // Risponde con successo (201 Created) e l'ID della visita appena creata
-        return res.status(201).json({ message: "Visita creata con successo", id });
+        // Risponde con successo (201 Created)
+        return res.status(201).json({ 
+            message: "Visita creata con successo",
+            paziente_id,
+            data_visita,
+            peso
+        });
 
     } catch (error) {
 
@@ -67,7 +79,10 @@ async function create(req, res) {
         console.error("Errore in createVisita:", error);
 
         // Errore interno del server: restituisce messaggio di errore al client
-        return res.status(500).json({ error: "Errore durante la creazione della visita" });
+        return res.status(500).json({ 
+            error: "Errore durante la creazione della visita",
+            details: error.message 
+        });
     }
 }
 

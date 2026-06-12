@@ -9,18 +9,22 @@ It is a full-stack web application in active development, currently in MVP phase
 
 ```
 studio_medico/
-├── backend_express/        # Node.js + Express 5 REST API
-│   ├── server.js           # entry point
-│   └── src/
-│       ├── app.js          # Express app setup, route mounting, middleware
-│       ├── config/
-│       │   └── database.js # MySQL2 connection pool
-│       ├── controllers/    # HTTP request handlers
-│       ├── middleware/     # auth + error middleware (currently empty stubs)
-│       ├── models/         # database access functions
-│       ├── routes/         # Express router definitions
-│       └── services/
-│           └── ai.service.js  # stub for AI nutritional plan generation
+├── backend/                # Backend services
+│   ├── backend_express/    # Node.js + Express 5 REST API
+│   │   ├── server.js       # entry point
+│   │   └── src/
+│   │       ├── app.js      # Express app setup, route mounting, middleware
+│   │       ├── config/
+│   │       │   └── database.js # MySQL2 connection pool
+│   │       ├── controllers/    # HTTP request handlers
+│   │       ├── middleware/     # auth + error middleware (currently empty stubs)
+│   │       ├── models/         # database access functions
+│   │       ├── routes/         # Express router definitions
+│   │       └── services/
+│   │           └── ai.service.js  # stub for AI nutritional plan generation
+│   └── backend_AI/         # Python RAG system with ChromaDB
+│       ├── rag_system.py   # main RAG engine
+│       └── rag_db/         # vector database
 ├── frontend/               # Angular 22 standalone SPA
 │   └── src/app/
 │       ├── core/auth/      # JWT interceptor, auth guard, role guard, auth service

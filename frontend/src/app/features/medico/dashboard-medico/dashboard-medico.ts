@@ -154,22 +154,67 @@ export class DashboardMedicoComponent implements OnInit {
     this.nuovaVisita.bmi = this.bmi;
   }
 
-  onGeneraTabella(): void {
+onGeneraTabella(): void {
     if (!this.pazienteSelezionatoId) return;
+    
     this.caricamentoPiano = true;
     this.pianoAlimentareGenerato = null;
 
-    this.medicoService.generaTabellaPiano(this.pazienteSelezionatoId).subscribe({
-      next: (res: RispostaTabellaAI) => {
-        this.caricamentoPiano = false;
-        this.pianoSalvatoDisponibile = true;
-        this.mostraToast('Piano generato e salvato! Clicca "Visualizza Piano" per vederlo. 🍏', 'info');
-      },
-      error: (err) => {
-        this.mostraToast('Errore durante la generazione del piano.', 'error');
-        this.caricamentoPiano = false;
-      }
+    // 1. Recupera il token JWT (usiamo localStorage visto che nel logout fai .clear())
+    const token = localStorage.getItem('token') || ''; 
+
+    // 2. Costruisci l'URL inserendo il token come parametro di query
+    const url = `http://localhost:3000/rag/tabella/${this.pazienteSelezionatoId}?token=${token}`;
+
+    // 3. Apri il canale di comunicazione continuo (SSE)
+    const eventSource = new EventSource(url);
+
+    // Ascolta i cambi di stato inviati dal backend ("Elaborazione in corso...")
+    eventSource.addEventListener('stato', (event: any) => {
+      const dati = JSON.parse(event.data);
+      this.mostraToast(dati.message, 'info');
     });
+
+    // Ascolta l'evento finale quando l'AI ha terminato la tabella
+    eventSource.addEventListener('completo', (event: any) => {
+      const risultato = JSON.parse(event.data);
+      
+      this.caricamentoPiano = false;
+      this.pianoSalvatoDisponibile = true;
+      
+      // Se il backend restituisce direttamente l'oggetto della risposta, lo mappiamo
+      if (risultato.risposta) {
+        this.pianoAlimentareGenerato = risultato.risposta;
+      }
+
+      this.mostraToast('Piano generato e salvato con successo! 🍏', 'success');
+      
+      // TASSATIVO: Chiudiamo il canale per non lasciare la connessione appesa
+      eventSource.close(); 
+      
+      // Avvisiamo Angular di aggiornare il DOM (essendo EventSource un'API nativa esterna)
+      this.cdr.detectChanges();
+    });
+
+    // Ascolta gli errori espliciti intercettati dal server
+    eventSource.addEventListener('errore', (event: any) => {
+      const dati = JSON.parse(event.data);
+      this.mostraToast(dati.message || 'Errore durante la generazione.', 'error');
+      this.caricamentoPiano = false;
+      
+      eventSource.close();
+      this.cdr.detectChanges();
+    });
+
+    // Gestisce i fallimenti critici di rete o crash del server
+    eventSource.onerror = (err) => {
+      console.error('[SSE] Errore di connessione:', err);
+      this.mostraToast('Errore di connessione con il server RAG.', 'error');
+      this.caricamentoPiano = false;
+      
+      eventSource.close();
+      this.cdr.detectChanges();
+    };
   }
 
   onAnalisiAndamento(): void {
@@ -184,8 +229,20 @@ export class DashboardMedicoComponent implements OnInit {
         this.cdr.detectChanges();
       },
       error: (err) => {
-        this.mostraToast("Errore durante l'elaborazione dell'analisi clinica.", 'error');
+        let messaggio = "Errore durante l'elaborazione dell'analisi clinica.";
+        
+        // Leggi il messaggio di errore dal backend se disponibile
+        if (err.error?.error) {
+          messaggio = err.error.error;
+        } else if (err.error?.message) {
+          messaggio = err.error.message;
+        } else if (err.message) {
+          messaggio = err.message;
+        }
+        
+        this.mostraToast(messaggio, 'error');
         this.caricamentoAnalisi = false;
+        this.cdr.detectChanges();
       }
     });
   }
@@ -232,8 +289,20 @@ export class DashboardMedicoComponent implements OnInit {
         this.cdr.detectChanges();
       },
       error: (err) => {
-        this.errorMsg = "Errore durante il salvataggio della visita sul server.";
+        let messaggio = "Errore durante il salvataggio della visita sul server.";
+        
+        // Leggi il messaggio di errore dal backend se disponibile
+        if (err.error?.error) {
+          messaggio = err.error.error;
+        } else if (err.error?.message) {
+          messaggio = err.error.message;
+        } else if (err.message) {
+          messaggio = err.message;
+        }
+        
+        this.errorMsg = messaggio;
         this.successMsg = '';
+        console.error('[VISITA] Errore:', err);
         this.cdr.detectChanges();
       }
     });

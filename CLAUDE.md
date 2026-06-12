@@ -17,21 +17,25 @@ Patients have a read-only view of their assigned plans.
 
 ```
 studio_medico/
-├── backend_express/
-│   ├── server.js              # entry point (thin wrapper)
-│   └── src/
-│       ├── app.js             # Express app, route mounting
-│       ├── config/
-│       │   ├── database.js    # MySQL pool (reads from process.env)
-│       │   └── env.js         # EMPTY — intentional placeholder
-│       ├── controllers/       # request handling + response
-│       ├── middleware/
-│       │   ├── auth.middleware.js   # EMPTY — needs JWT verification
-│       │   └── error.middleware.js  # EMPTY — needs centralized error handler
-│       ├── models/            # DB query functions (parameterized queries)
-│       ├── routes/            # route definitions (no auth middleware yet)
-│       └── services/
-│           └── ai.service.js  # EMPTY — future AI plan generation
+├── backend/
+│   ├── backend_express/
+│   │   ├── server.js              # entry point (thin wrapper)
+│   │   └── src/
+│   │       ├── app.js             # Express app, route mounting
+│   │       ├── config/
+│   │       │   ├── database.js    # MySQL pool (reads from process.env)
+│   │       │   └── env.js         # EMPTY — intentional placeholder
+│   │       ├── controllers/       # request handling + response
+│   │       ├── middleware/
+│   │       │   ├── auth.middleware.js   # EMPTY — needs JWT verification
+│   │       │   └── error.middleware.js  # EMPTY — needs centralized error handler
+│   │       ├── models/            # DB query functions (parameterized queries)
+│   │       ├── routes/            # route definitions (no auth middleware yet)
+│   │       └── services/
+│   │           └── ai.service.js  # EMPTY — future AI plan generation
+│   └── backend_AI/
+│       ├── rag_system.py          # Python RAG engine
+│       └── rag_db/                # ChromaDB vector database
 ├── frontend/
 │   └── src/app/
 │       ├── core/auth/
