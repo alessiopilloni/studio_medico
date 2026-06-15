@@ -50,6 +50,7 @@ Grazie a tutte le persone che hanno contribuito a questo progetto! 🎉
 - Creazione di `AGENTS.md` per la predisposizione all'uso con agenti AI
 - Documentazione e manutenzione del `README.md`
 - Gestione del `.gitignore`
+- bugfix
 
 ---
 

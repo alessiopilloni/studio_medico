@@ -47,8 +47,12 @@ router.get('/tabella/:paziente_id', async (req, res) => {
         if (!token) {
             return res.status(401).json({ error: 'Token mancante.' });
         }
+        const secret = process.env.JWT_SECRET;
+        if (!secret) {
+            console.error('[RAG] JWT_SECRET non impostato.');
+            return res.status(500).json({ error: 'Server non configurato correttamente.' });
+        }
         try {
-            const secret = process.env.JWT_SECRET || 'chiave_segreta_molto_lunga_e_sicura';
             decoded = jwt.verify(token, secret);
         } catch (err) {
             return res.status(403).json({ error: 'Token non valido.' });

@@ -10,8 +10,13 @@ function authMiddleware(req, res, next) {
         return res.status(401).json({ error: 'Token mancante.' });
     }
 
+    const secretKey = process.env.JWT_SECRET;
+    if (!secretKey) {
+        console.error('[AUTH] JWT_SECRET non impostato.');
+        return res.status(500).json({ error: 'Server non configurato correttamente.' });
+    }
+
     try {
-        const secretKey = process.env.JWT_SECRET || 'chiave_segreta_molto_lunga_e_sicura';
         const decoded = jwt.verify(token, secretKey);
         req.utente    = decoded; // { id, email, role }
         next();

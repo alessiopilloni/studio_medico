@@ -25,13 +25,19 @@ import chromadb
 from chromadb.utils.embedding_functions import OllamaEmbeddingFunction
 from dotenv import load_dotenv
 
-load_dotenv()
+# Carica l'.env relativo alla directory backend_AI, non alla cwd corrente.
+load_dotenv(dotenv_path=os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env'))
 
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL",   "http://localhost:11434")
 OLLAMA_CHAT     = os.getenv("OLLAMA_MODEL",       "llama3.2")
 OLLAMA_EMBED    = os.getenv("OLLAMA_EMBED_MODEL", "nomic-embed-text")
-CHROMA_PATH     = os.getenv("CHROMA_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "rag_db"))
-
+raw_chroma_path = os.getenv("CHROMA_PATH", "./rag_db")
+if os.path.isabs(raw_chroma_path):
+    CHROMA_PATH = raw_chroma_path
+else:
+    CHROMA_PATH = os.path.abspath(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), raw_chroma_path)
+    )
 
 # ---------------------------------------------------------------------------
 # Dati seed

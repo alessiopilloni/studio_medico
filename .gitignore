@@ -18,6 +18,13 @@ backend/backend_express/.env
 backend/backend_AI/.env
 
 # ========================
+# CONTESTI AI (Developer-specific)
+# ========================
+CLAUDE.md
+.instructions.md
+.prompt.md
+
+# ========================
 # ANGULAR
 # ========================
 frontend/node_modules/
@@ -42,11 +49,17 @@ __pycache__/
 *.pyo
 
 # ========================
-# CHROMADB
+# CHROMADB E VECTOR STORES
 # ========================
 backend_AI/rag_db/
 backend/backend_AI/rag_db/
 *.sqlite3
+
+# Vector database files
+*.db
+*.parquet
+.chroma/
+chroma_data/
 
 # ========================
 # SISTEMA OPERATIVO
@@ -63,3 +76,8 @@ desktop.ini
 *.suo
 *.user
 *.swp
+
+# ========================
+# Documentazione locale
+# ========================
+CLAUDE.md

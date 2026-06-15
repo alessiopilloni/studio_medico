@@ -1,9 +1,9 @@
+const path = require('path');
 const PazienteModel = require('../models/paziente.model');
 const { spawn } = require('child_process');
 
-const RAG_SCRIPT = 'C:\\Users\\user\\Desktop\\studio_medico\\backend_AI\\rag_system.py';
-// Percorso Python
 const PYTHON     = process.env.PYTHON_PATH || 'python';
+const RAG_SCRIPT = process.env.RAG_SCRIPT_PATH || path.resolve(__dirname, '../../../backend_AI/rag_system.py');
 
 function indicizzaPazienteRAG(id, nome, cognome, obiettivo, anamnesi) {
     return new Promise((resolve) => {
